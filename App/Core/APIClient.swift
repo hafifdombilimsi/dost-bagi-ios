@@ -1,6 +1,11 @@
 import Foundation
 import Security
 
+private struct ErrorWrapper: Decodable {
+    struct E: Decodable { let message: String }
+    let error: E
+}
+
 struct APIError: LocalizedError {
     let status: Int
     let message: String
@@ -152,8 +157,7 @@ final class APIClient {
             await MainActor.run { self.onUnauthorized?() }
         }
         guard (200..<300).contains(status) else {
-            struct Wrapper: Decodable { struct E: Decodable { let message: String }; let error: E }
-            let message = (try? decoder.decode(Wrapper.self, from: data))?.error.message ?? "Beklenmeyen bir hata oldu (\(status))."
+            let message = (try? decoder.decode(ErrorWrapper.self, from: data))?.error.message ?? "Beklenmeyen bir hata oldu (\(status))."
             throw APIError(status: status, message: message)
         }
         do {
