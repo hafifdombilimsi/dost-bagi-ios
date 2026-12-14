@@ -1,5 +1,5 @@
 # iOS derleme ve TestFlight hattı (macOS runner, Xcode 27).
-# - Her push/PR: uygulama imzasız derlenir.
+# - Her push/PR: uygulama imzasız derlenir (App, project.yml ya da bu dosya değişince).
 # - main dalına push: Apple anahtarları tanımlıysa imzalanıp TestFlight'a yüklenir.
 name: iOS
 
