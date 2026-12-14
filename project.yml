@@ -35,6 +35,11 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: Anı fotoğrafı ve özel gün videosu çekmek için kamera gerekiyor.
         NSMicrophoneUsageDescription: Haftalık ses günlüğü ve video kaydı için mikrofon gerekiyor.
