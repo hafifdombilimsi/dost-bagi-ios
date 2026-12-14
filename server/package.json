@@ -1,0 +1,15 @@
+{
+  "name": "dost-bagi-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dost Bağı arka ucu: Node.js (yerleşik http + node:sqlite), dış bağımlılık yok.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js",
+    "backup": "node scripts/backup.js"
+  }
+}

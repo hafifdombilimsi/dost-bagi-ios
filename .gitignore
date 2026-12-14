@@ -1,0 +1,19 @@
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+build/
+*.xcresult
+.build/
+.swiftpm/
+# Sunucu verisi ve gizli dosyalar asla repoya girmez
+server/data/
+server/.env
+server/node_modules/
+*.p8
+*.p12
+*.mobileprovision
+.env
+# Sistem
+.DS_Store
+Thumbs.db
