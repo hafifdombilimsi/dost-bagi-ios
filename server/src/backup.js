@@ -71,6 +71,13 @@ export async function runBackup() {
   try {
     const gz = await snapshotDb();
     const notes = [`db: ${path.basename(gz)}`];
+    // Anahtarlar da yedeklenir: discovery-key.json kaybolursa uygulama sunucunun yeni adresini doğrulayamaz.
+    const keysDir = path.join(config.backupDir, 'keys');
+    fs.mkdirSync(keysDir, { recursive: true });
+    for (const f of ['discovery-key.json', 'media-secret.key']) {
+      const src = path.join(config.dataDir, f);
+      if (fs.existsSync(src)) fs.copyFileSync(src, path.join(keysDir, f));
+    }
     const mirror = process.env.BACKUP_MIRROR_DIR;
     if (mirror) {
       const n = mirrorDir(config.backupDir, path.join(mirror, 'db')) + mirrorDir(config.mediaDir, path.join(mirror, 'media'));
