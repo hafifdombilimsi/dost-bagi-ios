@@ -5,9 +5,9 @@ name: iOS
 
 on:
   push:
-    paths: ['App/**', 'project.yml', 'ExportOptions.plist', '.github/workflows/ios.yml']
+    paths: ['App/**', 'ci/**', 'project.yml', 'ExportOptions.plist', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['App/**', 'project.yml', 'ExportOptions.plist', '.github/workflows/ios.yml']
+    paths: ['App/**', 'ci/**', 'project.yml', 'ExportOptions.plist', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 concurrency:
@@ -70,38 +70,66 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
-      - name: API anahtarını yaz
+      - name: API anahtarını yaz ve doğrula
         if: steps.check.outputs.ready == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
+          # Windows'tan yapıştırmada gelen \r ve boşlukları temizle (Ajan ile aynı biçim)
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' > "$RUNNER_TEMP/keys/AuthKey.p8"
+          KID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          ISS=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          echo "ASC_KEY_ID_CLEAN=$KID" >> "$GITHUB_ENV"
+          echo "ASC_ISSUER_ID_CLEAN=$ISS" >> "$GITHUB_ENV"
+          head -1 "$RUNNER_TEMP/keys/AuthKey.p8" | grep -q "BEGIN PRIVATE KEY" || echo "::error::ASC_KEY_P8 BEGIN PRIVATE KEY satırıyla başlamıyor"
+          echo "Key ID uzunluğu: ${#KID} (10 olmalı), Issuer ID uzunluğu: ${#ISS} (36 olmalı)"
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography
 
-      - name: Arşivle (bulut imzalama)
+      - name: Sertifika, bundle ID ve profil
+        if: steps.check.outputs.ready == 'true'
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/keys/AuthKey.p8
+        run: python3 ci/signing.py setup
+
+      - name: Proje üret (profille)
+        if: steps.check.outputs.ready == 'true'
+        run: xcodegen generate
+
+      - name: Arşivle
         if: steps.check.outputs.ready == 'true'
         run: |
           xcodebuild archive \
             -project DostBagi.xcodeproj -scheme DostBagi \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/DostBagi.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $CI_KEYCHAIN" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }}
+
+      - name: IPA üret
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/DostBagi.xcarchive" \
+            -exportOptionsPlist "$EXPORT_OPTIONS" \
+            -exportPath "$RUNNER_TEMP/export"
+          ls -la "$RUNNER_TEMP/export"
 
       - name: TestFlight'a yükle
         if: steps.check.outputs.ready == 'true'
         run: |
-          /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" ExportOptions.plist
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/DostBagi.xcarchive" \
-            -exportOptionsPlist ExportOptions.plist \
-            -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          mkdir -p ~/.appstoreconnect/private_keys
+          cp "$RUNNER_TEMP/keys/AuthKey.p8" ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID_CLEAN}.p8
+          xcrun altool --upload-app -t ios -f "$RUNNER_TEMP/export/DostBagi.ipa" \
+            --apiKey "$ASC_KEY_ID_CLEAN" --apiIssuer "$ASC_ISSUER_ID_CLEAN"
+
+      - name: Temizlik (geçici dosyalar)
+        if: always() && steps.check.outputs.ready == 'true'
+        run: |
+          python3 ci/signing.py cleanup || true
+          [ -n "$CI_KEYCHAIN" ] && security delete-keychain "$CI_KEYCHAIN" || true
 
       - name: Anahtarı sil
         if: always()
-        run: rm -rf "$RUNNER_TEMP/keys"
+        run: rm -rf "$RUNNER_TEMP/keys" ~/.appstoreconnect
