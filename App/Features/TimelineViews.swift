@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct GroupTimelineView: View {
     @EnvironmentObject var app: AppState
