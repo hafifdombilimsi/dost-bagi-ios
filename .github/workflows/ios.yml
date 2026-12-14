@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   build:
+    # Elle tetiklemede ayrı derleme atlanır, tek Mac yeter (TestFlight zaten derliyor)
+    if: github.event_name != 'workflow_dispatch'
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +45,7 @@ jobs:
 
   testflight:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: always() && needs.build.result != 'failure' && needs.build.result != 'cancelled' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: xcode-27
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
